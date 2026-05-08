@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>名前 → アミノ酸変換</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #e0f2fe 0%, #ede9fe 55%, #fce7f3 100%);
+      font-family: 'Segoe UI', sans-serif;
+      color: #1e293b;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+
+    h1 {
+      font-size: 2.1rem;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+      background: linear-gradient(90deg, #7c3aed, #2563eb, #0891b2);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: #64748b;
+      margin-bottom: 36px;
+    }
+
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 20px;
+      padding: 36px;
+      width: 100%;
+      max-width: 680px;
+      box-shadow: 0 8px 40px rgba(99,102,241,0.10), 0 2px 8px rgba(0,0,0,0.06);
+    }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #7c3aed;
+      margin-bottom: 8px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .input-row { display: flex; gap: 10px; }
+
+    input[type="text"] {
+      flex: 1;
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 1.3rem;
+      color: #1e293b;
+      letter-spacing: 0.12em;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    input[type="text"]:focus {
+      border-color: #a78bfa;
+      box-shadow: 0 0 0 3px rgba(167,139,250,0.2);
+    }
+    input[type="text"]::placeholder { color: #cbd5e1; }
+
+    button {
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      border: none;
+      border-radius: 12px;
+      padding: 12px 24px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #fff;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s, box-shadow 0.2s;
+      box-shadow: 0 4px 14px rgba(124,58,237,0.3);
+    }
+    button:hover { opacity: 0.92; box-shadow: 0 6px 18px rgba(124,58,237,0.38); }
+    button:active { transform: scale(0.97); }
+
+    /* ── result section ── */
+    .result-section { margin-top: 32px; display: none; }
+    .result-section.visible { display: block; }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 20px;
+      margin-bottom: 12px;
+    }
+
+    .sequence-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #7c3aed;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    /* ── amino acid blocks ── */
+    .sequence { display: flex; flex-wrap: wrap; gap: 10px; }
+
+    .aa-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px 14px;
+      min-width: 64px;
+      transition: transform 0.15s, box-shadow 0.15s;
+      animation: popIn 0.3s ease both;
+      cursor: default;
+    }
+    .aa-block:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 6px 16px rgba(99,102,241,0.14);
+      border-color: #c4b5fd;
+    }
+    .aa-block.ambiguous {
+      background: #fefce8;
+      border-color: #fde047;
+    }
+    .aa-block.ambiguous:hover { border-color: #facc15; }
+    .aa-block.unknown {
+      background: #fef2f2;
+      border-color: #fca5a5;
+    }
+    .aa-block.space {
+      background: transparent;
+      border-color: transparent;
+      box-shadow: none;
+    }
+
+    .letter { font-size: 0.72rem; font-weight: 600; color: #94a3b8; letter-spacing: 0.05em; }
+
+    .code {
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .aa-block.unknown .code { background: none; -webkit-text-fill-color: #ef4444; }
+    .aa-block.space .code   { -webkit-text-fill-color: #cbd5e1; }
+    .aa-block.ambiguous .code {
+      background: linear-gradient(135deg, #d97706, #ca8a04);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .full-name { font-size: 0.62rem; color: #94a3b8; margin-top: 3px; text-align: center; line-height: 1.4; }
+    .or-sep { color: #cbd5e1; font-size: 0.58rem; }
+
+    /* ── copy row ── */
+    .copy-row { margin-top: 14px; display: flex; align-items: center; gap: 10px; }
+
+    .seq-text {
+      flex: 1;
+      background: #f1f5f9;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 1.1rem;
+      color: #0f172a;
+      letter-spacing: 0.08em;
+      word-break: break-all;
+      font-family: 'Courier New', monospace;
+      font-weight: 600;
+    }
+
+    .copy-btn {
+      background: #f1f5f9;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #64748b;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .copy-btn:hover { background: #e2e8f0; border-color: #c4b5fd; color: #7c3aed; }
+
+    /* ── legend ── */
+    .legend {
+      margin-top: 32px;
+      border-top: 2px dashed #e2e8f0;
+      padding-top: 20px;
+    }
+
+    .legend-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 12px;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 6px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: #64748b;
+    }
+
+    .legend-letter { font-weight: 800; color: #7c3aed; width: 12px; }
+    .legend-code   { font-weight: 700; color: #2563eb; width: 28px; }
+    .legend-name   { color: #64748b; }
+    .legend-or     { color: #cbd5e1; font-size: 0.7rem; margin: 0 2px; }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.7) translateY(6px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+<h1>名前 → アミノ酸変換</h1>
+<p class="subtitle">ローマ字の名前をアミノ酸3文字コードに変換します</p>
+
+<div class="card">
+  <label for="nameInput">名前を入力（ローマ字）</label>
+  <div class="input-row">
+    <input type="text" id="nameInput" placeholder="例: HARUKI" maxlength="40" autocomplete="off" spellcheck="false">
+    <button onclick="convert()">変換</button>
+  </div>
+
+  <div class="result-section" id="resultSection">
+    <div class="copy-row">
+      <div class="seq-text" id="seqText"></div>
+      <button class="copy-btn" id="copyAaBtn" onclick="copyAa()">コピー</button>
+    </div>
+    <div class="section-header">
+      <div class="sequence-label">アミノ酸シーケンス</div>
+    </div>
+    <div class="sequence" id="sequence"></div>
+  </div>
+
+  <div class="legend">
+    <div class="legend-title">アミノ酸コード一覧</div>
+    <div class="legend-grid" id="legendGrid"></div>
+  </div>
+</div>
+
+<script>
+  const AA = {
+    A: { code: 'Ala', name: 'アラニン' },
+    C: { code: 'Cys', name: 'システイン' },
+    D: { code: 'Asp', name: 'アスパラギン酸' },
+    E: { code: 'Glu', name: 'グルタミン酸' },
+    F: { code: 'Phe', name: 'フェニルアラニン' },
+    G: { code: 'Gly', name: 'グリシン' },
+    H: { code: 'His', name: 'ヒスチジン' },
+    I: { code: 'Ile', name: 'イソロイシン' },
+    K: { code: 'Lys', name: 'リシン' },
+    L: { code: 'Leu', name: 'ロイシン' },
+    M: { code: 'Met', name: 'メチオニン' },
+    N: { code: 'Asn', name: 'アスパラギン' },
+    P: { code: 'Pro', name: 'プロリン' },
+    Q: { code: 'Gln', name: 'グルタミン' },
+    R: { code: 'Arg', name: 'アルギニン' },
+    S: { code: 'Ser', name: 'セリン' },
+    T: { code: 'Thr', name: 'トレオニン' },
+    V: { code: 'Val', name: 'バリン' },
+    W: { code: 'Trp', name: 'トリプトファン' },
+    Y: { code: 'Tyr', name: 'チロシン' },
+    B: { code: 'Asx', name: 'アスパラギン酸', name2: 'アスパラギン',    ambiguous: true },
+    J: { code: 'Xle', name: 'ロイシン',         name2: 'イソロイシン',  ambiguous: true },
+    O: { code: 'Pyl', name: 'ピロリシン' },
+    U: { code: 'Sec', name: 'セレノシステイン' },
+    X: { code: 'Xaa', name: 'unknown' },
+    Z: { code: 'Glx', name: 'グルタミン酸',      name2: 'グルタミン',   ambiguous: true },
+  };
+
+  function makeBlock(ch, aa, idx) {
+    const block = document.createElement('div');
+
+    if (aa.ambiguous) {
+      block.className = 'aa-block ambiguous';
+    } else {
+      block.className = 'aa-block';
+    }
+    block.style.animationDelay = `${idx * 40}ms`;
+
+    const nameHTML = aa.ambiguous
+      ? `${aa.name}<br><span class="or-sep">or</span><br>${aa.name2}`
+      : aa.name;
+
+    block.innerHTML = `
+      <span class="letter">${ch}</span>
+      <span class="code">${aa.code}</span>
+      <span class="full-name">${nameHTML}</span>`;
+    return block;
+  }
+
+  function convert() {
+    const raw = document.getElementById('nameInput').value.trim().toUpperCase();
+    if (!raw) return;
+
+    const seq = document.getElementById('sequence');
+    seq.innerHTML = '';
+    const parts = [];
+    let idx = 0;
+
+    for (const ch of raw) {
+      const block = document.createElement('div');
+
+      if (ch === ' ' || ch === '-') {
+        block.className = 'aa-block space';
+        block.innerHTML = `<span class="letter">&nbsp;</span><span class="code">·</span><span class="full-name">&nbsp;</span>`;
+      } else if (AA[ch]) {
+        const b = makeBlock(ch, AA[ch], idx++);
+        parts.push(AA[ch].code);
+        seq.appendChild(b);
+        continue;
+      } else {
+        block.className = 'aa-block unknown';
+        block.style.animationDelay = `${idx++ * 40}ms`;
+        block.innerHTML = `<span class="letter">${ch}</span><span class="code">?</span><span class="full-name">対応なし</span>`;
+        parts.push('?');
+      }
+
+      seq.appendChild(block);
+    }
+
+    document.getElementById('seqText').textContent = parts.join('-');
+    document.getElementById('resultSection').classList.add('visible');
+  }
+
+  function copyAa() {
+    const text = document.getElementById('seqText').textContent;
+    navigator.clipboard.writeText(text).then(() => {
+      const btn = document.getElementById('copyAaBtn');
+      btn.textContent = 'コピー済み！';
+      setTimeout(() => btn.textContent = 'コピー', 1500);
+    });
+  }
+
+  function buildLegend() {
+    const grid = document.getElementById('legendGrid');
+    for (const [letter, aa] of Object.entries(AA)) {
+      const div = document.createElement('div');
+      div.className = 'legend-item';
+      const nameHTML = aa.ambiguous
+        ? `<span class="legend-name">${aa.name}</span><span class="legend-or">or</span><span class="legend-name">${aa.name2}</span>`
+        : `<span class="legend-name">${aa.name}</span>`;
+      div.innerHTML = `<span class="legend-letter">${letter}</span><span class="legend-code">${aa.code}</span>${nameHTML}`;
+      grid.appendChild(div);
+    }
+  }
+
+  document.getElementById('nameInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') convert();
+  });
+
+  buildLegend();
+</script>
+</body>
+</html>
